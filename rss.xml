@@ -2,19 +2,19 @@
 <rss xmlns:content="http://purl.org/rss/1.0/modules/content/" version="2.0">
   <channel>
     <title>ATA Arms Россия | Клуб владельцев</title>
-    <link>https://ram-airsoft.github.io/ata-arms-dzen/</link>
+    <link>https://ram-airsoft.github.io/</link>
     <description>Статьи о моделях ATA Arms и опыт владельцев.</description>
     <language>ru</language>
     <item>
       <title>Почему я завёл клуб владельцев ATA Arms</title>
-      <link>https://ram-airsoft.github.io/ata-arms-dzen/kak-poyavilsya-klub.html</link>
-      <guid>https://ram-airsoft.github.io/ata-arms-dzen/kak-poyavilsya-klub.html</guid>
+      <link>https://ram-airsoft.github.io/kak-poyavilsya-klub.html</link>
+      <guid>https://ram-airsoft.github.io/kak-poyavilsya-klub.html</guid>
       <pubDate>Tue, 01 Dec 2026 17:00:00 +0300</pubDate>
       <description>Знакомство с клубом и обзор линеек Turqua, ALR, NEO, SP и Venza.</description>
       <contentType>blogs_only</contentType>
       <category>Модели и опыт владельцев</category>
       <category>format-article</category>
-      <content:encoded>&lt;figure&gt;&lt;img src="https://ram-airsoft.github.io/ata-arms-dzen/alr-cover.jpg" alt="Каталожное фото ATA Arms ALR"&gt;&lt;figcaption&gt;ATA Arms ALR. Фото ATA Defense.&lt;/figcaption&gt;&lt;/figure&gt;&lt;p&gt;Всем привет. Стрельба для меня хобби. Больше всего стреляю из «Сайги» в 5,45, обычно две-три тысячи выстрелов в месяц. Из своей ATA Arms ALR Gen 2 в .308 Win настреливаю около 300 за месяц.&lt;/p&gt;
+      <content:encoded>&lt;figure&gt;&lt;img src="https://ram-airsoft.github.io/alr-cover.jpg" alt="Каталожное фото ATA Arms ALR"&gt;&lt;figcaption&gt;ATA Arms ALR. Фото ATA Defense.&lt;/figcaption&gt;&lt;/figure&gt;&lt;p&gt;Всем привет. Стрельба для меня хобби. Больше всего стреляю из «Сайги» в 5,45, обычно две-три тысячи выстрелов в месяц. Из своей ATA Arms ALR Gen 2 в .308 Win настреливаю около 300 за месяц.&lt;/p&gt;
 &lt;p&gt;Про свою ALR я могу рассказать из первых рук. По другим моделям мне интереснее послушать тех, кто с ними давно. В чате хороший отзыв легко теряется. Через неделю помнишь, что кто-то писал про сервис или запчасти, а найти сообщение уже целая история. Поэтому я и завёл этот канал.&lt;/p&gt;
 &lt;p&gt;Для первого поста собрал короткий обзор моделей, которые встречаются в российских каталогах и обсуждениях владельцев. По ценам пока есть несколько точек отсчёта. У каждой указал, откуда взялась цифра, потому что цена карабина в прайсе и сумма за подержанный комплект с оптикой говорят о разных вещах.&lt;/p&gt;
 &lt;h2&gt;Turqua и ALR&lt;/h2&gt;
@@ -30,7 +30,7 @@
 &lt;p&gt;&lt;strong&gt;Venza, CY и Pegasus.&lt;/strong&gt; Газоотводные полуавтоматы. По Venza попался отзыв о редких задержках подачи, по Pegasus нашёл сообщение о поломке детали затвора. По CY отзывов мало. По этим сериям и по SP мне пока не хватает свежих российских цен, чтобы назвать нормальный ориентир.&lt;/p&gt;
 &lt;figure&gt;&lt;img src="https://www.ata-arms.ru/imagehandler/dept/11" alt="ATA Arms Venza"&gt;&lt;figcaption&gt;Venza. Фото из российского каталога ATA Arms.&lt;/figcaption&gt;&lt;/figure&gt;
 &lt;p&gt;Если у вас есть ATA, напишите в &lt;a href="https://t.me/ata_russia"&gt;чате клуба&lt;/a&gt;, какая модель и сколько она у вас. Интересно, что выяснилось спустя сезон или два. Может, пришлось искать деталь, обращаться в сервис или просто поменялось мнение о ружье. Если есть фото, кидайте вместе с рассказом.&lt;/p&gt;</content:encoded>
-      <enclosure url="https://ram-airsoft.github.io/ata-arms-dzen/alr-cover.jpg" type="image/jpeg" length="20782" />
+      <enclosure url="https://ram-airsoft.github.io/alr-cover.jpg" type="image/jpeg" length="20782" />
     </item>
   </channel>
 </rss>
