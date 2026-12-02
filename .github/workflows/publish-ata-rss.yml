@@ -51,7 +51,7 @@ jobs:
           FIRST = datetime(2026, 12, 10, 8, tzinfo=MOSCOW)
           LAST_RETRY_DATE = datetime(2027, 1, 31, tzinfo=MOSCOW).date()
           ORIGIN = 'https://ram-airsoft.github.io'
-          BASE_FILES = ('.nojekyll', 'index.html', 'rss.xml', 'style.css', 'robots.txt', 'alr-cover.jpg', 'kak-poyavilsya-klub.html', 'saiga-ili-tr3.html', 'saiga-mk-comparison.jpg', 'ata-sp-elegant-gold-game-20.html', 'ata-sp-elegant-gold-cover.jpg', 'ata-sp-elegant-gold-detail.jpg', 'ata-saiga-vpo-100-metrov.html', 'ata-turqua-sr-308.html', 'ata-turqua-sr-cover.jpg', 'ata-turqua-sr-walnut.jpg', 'ata-venza-gpcs-bronze.jpg', 'ata-venza-gpcs-cover.jpg', 'ata-venza-gpcs.html')
+          BASE_FILES = ('.nojekyll', 'index.html', 'rss.xml', 'style.css', 'robots.txt', 'alr-cover.jpg', 'kak-poyavilsya-klub.html', 'saiga-ili-tr3.html', 'saiga-mk-comparison.jpg', 'ata-sp-elegant-gold-game-20.html', 'ata-sp-elegant-gold-cover.jpg', 'ata-sp-elegant-gold-detail.jpg', 'ata-saiga-vpo-100-metrov.html', 'ata-turqua-sr-308.html', 'ata-turqua-sr-cover.jpg', 'ata-turqua-sr-walnut.jpg', 'ata-venza-gpcs-bronze.jpg', 'ata-venza-gpcs-cover.jpg', 'ata-venza-gpcs.html', 'kestrel-5700-elite-back.jpg', 'kestrel-5700-elite-cover.jpg', 'strelok-pro-kestrel-5700-elite.html')
           BODY_TAG = 'content:encoded'
 
 
@@ -148,8 +148,8 @@ jobs:
               publish = os.environ['EVENT_NAME'] == 'push'
               if publish:
                   baseline = minidom.parse(str(output / 'rss.xml')).getElementsByTagName('item')
-                  expected = ('ata-venza-gpcs.html', 'ata-turqua-sr-308.html', 'ata-saiga-vpo-100-metrov.html')
-                  assert len(baseline) == 6
+                  expected = ('strelok-pro-kestrel-5700-elite.html',)
+                  assert len(baseline) == 7
                   for entry, page in zip(baseline, expected):
                       assert value(entry, 'guid') == f'{ORIGIN}/{page}'
                       assert (output / page).is_file()
