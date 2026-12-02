@@ -3,7 +3,7 @@ name: Publish ATA Arms RSS release
 on:
   push:
     branches: [main]
-    paths: ['saiga-ili-tr3.html']
+    paths: ['rss.xml']
   schedule:
     - cron: '0,25 5 10-31 12 *'
     - cron: '0,25 5 * 1 *'
@@ -51,7 +51,7 @@ jobs:
           FIRST = datetime(2026, 12, 10, 8, tzinfo=MOSCOW)
           LAST_RETRY_DATE = datetime(2027, 1, 31, tzinfo=MOSCOW).date()
           ORIGIN = 'https://ram-airsoft.github.io'
-          BASE_FILES = ('.nojekyll', 'index.html', 'rss.xml', 'style.css', 'robots.txt', 'alr-cover.jpg', 'kak-poyavilsya-klub.html', 'saiga-ili-tr3.html', 'saiga-mk-comparison.jpg')
+          BASE_FILES = ('.nojekyll', 'index.html', 'rss.xml', 'style.css', 'robots.txt', 'alr-cover.jpg', 'kak-poyavilsya-klub.html', 'saiga-ili-tr3.html', 'saiga-mk-comparison.jpg', 'ata-sp-elegant-gold-game-20.html', 'ata-sp-elegant-gold-cover.jpg', 'ata-sp-elegant-gold-detail.jpg')
           BODY_TAG = 'content:encoded'
 
 
@@ -148,11 +148,14 @@ jobs:
               publish = os.environ['EVENT_NAME'] == 'push'
               if publish:
                   baseline = minidom.parse(str(output / 'rss.xml')).getElementsByTagName('item')
-                  assert len(baseline) == 2
-                  assert value(baseline[0], 'guid') == f'{ORIGIN}/saiga-ili-tr3.html'
+                  assert len(baseline) == 3
+                  assert value(baseline[0], 'guid') == f'{ORIGIN}/ata-sp-elegant-gold-game-20.html'
                   cover = field(baseline[0], 'enclosure')
-                  assert cover.getAttribute('url') == f'{ORIGIN}/saiga-mk-comparison.jpg'
-                  assert (output / 'saiga-mk-comparison.jpg').stat().st_size == int(cover.getAttribute('length'))
+                  assert cover.getAttribute('url') == f'{ORIGIN}/ata-sp-elegant-gold-cover.jpg'
+                  assert (output / 'ata-sp-elegant-gold-cover.jpg').stat().st_size == int(cover.getAttribute('length'))
+                  body = value(baseline[0], BODY_TAG)
+                  assert f'{ORIGIN}/ata-sp-elegant-gold-detail.jpg' in body
+                  assert 'https://t.me/ATA_ARMS_RUS' in body
               with ZipFile('/tmp/ata-rss-release.zip') as archive:
                   document, items = verify_release(archive)
                   if publish or (scheduled and slot_is_open):
