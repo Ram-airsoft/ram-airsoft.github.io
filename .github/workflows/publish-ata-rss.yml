@@ -2,7 +2,8 @@ name: Publish ATA Arms RSS release
 
 on:
   schedule:
-    - cron: '0,25 7 10 12 *'
+    - cron: '0,25 5 10-31 12 *'
+    - cron: '0,25 5 * 1 *'
   workflow_dispatch:
 
 permissions:
@@ -32,62 +33,127 @@ jobs:
           git show FETCH_HEAD:ata-rss-release-2026-12-10.zip > /tmp/ata-rss-release.zip
           echo "$RELEASE_SHA256  /tmp/ata-rss-release.zip" | sha256sum --check
           python3 - <<'PY'
-          from datetime import UTC, datetime
-          from email.utils import parsedate_to_datetime
+          from datetime import datetime, timedelta, timezone
+          from email.utils import format_datetime, parsedate_to_datetime
           from pathlib import Path
           from shutil import copyfile
-          from urllib.request import urlopen
-          from xml.etree import ElementTree as XML
+          from urllib.request import Request, urlopen
+          from xml.dom import minidom
           from zipfile import ZipFile
+          from html import escape
           import os
           import re
 
-          site = Path('_site')
-          site.mkdir()
-          for name in ('.nojekyll', 'index.html', 'rss.xml', 'style.css', 'robots.txt', 'alr-cover.jpg', 'kak-poyavilsya-klub.html'):
-              copyfile(name, site / name)
-          now = datetime.now(UTC)
-          release_at = datetime.fromisoformat('2026-12-10T07:00:00+00:00')
-          scheduled = os.environ['EVENT_NAME'] == 'schedule'
-          publish = scheduled and now >= release_at and now.date() == release_at.date()
-          with ZipFile('/tmp/ata-rss-release.zip') as archive:
-              filenames = archive.namelist()
-              names = set(filenames)
-              assert len(filenames) == len(names) == 56
-              assert all(re.fullmatch(r'[a-z0-9-]+[.](html|xml|jpg)', name) for name in names)
-              items = XML.fromstring(archive.read('rss.xml')).findall('./channel/item')
-              guids = {item.findtext('guid') for item in items}
-              assert len(items) == len(guids) == 28 and None not in guids
-              for item in items[:27]:
-                  name = item.findtext('link').rsplit('/', 1)[1]
-                  cover = item.find('enclosure')
-                  image = cover.get('url').rsplit('/', 1)[1]
-                  assert name in names and image in names
-                  assert len(archive.read(image)) == int(cover.get('length'))
-                  assert parsedate_to_datetime(item.findtext('pubDate')) == release_at
-              if publish:
-                  try:
-                      with urlopen('https://ram-airsoft.github.io/rss.xml', timeout=10) as response:
-                          live_items = XML.fromstring(response.read()).findall('./channel/item')
-                      live_guids = {item.findtext('guid') for item in live_items}
-                      publish = not guids.issubset(live_guids)
-                  except (OSError, XML.ParseError):
-                      pass
-                  if publish:
-                      assert len(XML.parse('rss.xml').findall('./channel/item')) == 1, 'Main RSS was edited after staging'
-                      current_home = Path('index.html').read_text()
-                      candidate_home = archive.read('index.html').decode()
-                      pattern = r'<meta name="zen-verification"[^>]*>'
-                      verification = re.findall(pattern, current_home)
-                      assert len(verification) == 1 and len(re.findall(pattern, candidate_home)) == 1
-                      for name in names:
-                          (site / name).write_bytes(archive.read(name))
-                      (site / 'index.html').write_text(re.sub(pattern, lambda _: verification[0], candidate_home))
-          expected = 28 if publish else 1
-          assert len(XML.parse(site / 'rss.xml').findall('./channel/item')) == expected
-          print(f'Validated site contains {expected} RSS items; deploy={publish}')
-          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
-              print('deploy=' + str(publish).lower(), file=output)
+          MOSCOW = timezone(timedelta(hours=3))
+          FIRST = datetime(2026, 12, 10, 8, tzinfo=MOSCOW)
+          LAST_RETRY_DATE = datetime(2027, 1, 31, tzinfo=MOSCOW).date()
+          ORIGIN = 'https://ram-airsoft.github.io'
+          BASE_FILES = ('.nojekyll', 'index.html', 'rss.xml', 'style.css', 'robots.txt', 'alr-cover.jpg', 'kak-poyavilsya-klub.html')
+          BODY_TAG = 'content:encoded'
+
+
+          def field(item, tag):
+              return item.getElementsByTagName(tag)[0]
+
+
+          def value(item, tag):
+              return field(item, tag).firstChild.data
+
+
+          def verify_release(archive):
+              files = archive.namelist()
+              assert len(files) == len(set(files)) == 56
+              assert all(re.fullmatch(r'[a-z0-9-]+[.](html|xml|jpg)', name) for name in files)
+              document = minidom.parseString(archive.read('rss.xml'))
+              items = list(document.getElementsByTagName('item'))
+              assert len(items) == len({value(item, 'guid') for item in items}) == 28
+              for item in items[:-1]:
+                  name = value(item, 'link').rsplit('/', 1)[1]
+                  cover = field(item, 'enclosure')
+                  image = cover.getAttribute('url').rsplit('/', 1)[1]
+                  assert name in files and image in files
+                  assert len(archive.read(image)) == int(cover.getAttribute('length'))
+                  assert cover.getAttribute('url') in value(item, BODY_TAG)
+              return document, items
+
+
+          def release(archive, document, items, live_data, now, output):
+              live = minidom.parseString(live_data)
+              previous = {value(entry, 'guid'): entry for entry in live.getElementsByTagName('item')}
+              staged, original = items[:-1], items[-1]
+              ids = [value(entry, 'guid') for entry in staged]
+              original_id = value(original, 'guid')
+              assert original_id in previous, 'The original public article is missing'
+              published_count = len(previous) - 1
+              assert set(previous) == {original_id, *ids[:published_count]}, 'Public RSS differs from scheduled series'
+              if published_count == len(staged):
+                  return False
+
+              slot = now.replace(hour=8, minute=0, second=0, microsecond=0)
+              if any(parsedate_to_datetime(value(previous[guid], 'pubDate')).astimezone(MOSCOW).date() >= slot.date()
+                     for guid in ids[:published_count]):
+                  return False
+
+              selected = staged[:published_count + 1]
+              channel = document.getElementsByTagName('channel')[0]
+              for entry in items:
+                  channel.removeChild(entry)
+              sections = {}
+              for entry in selected:
+                  guid = value(entry, 'guid')
+                  date = parsedate_to_datetime(value(previous[guid], 'pubDate')) if guid in previous else slot
+                  field(entry, 'pubDate').firstChild.data = format_datetime(date)
+                  page = value(entry, 'link').rsplit('/', 1)[1]
+                  image = field(entry, 'enclosure').getAttribute('url').rsplit('/', 1)[1]
+                  markup = archive.read(page).decode()
+                  date_markup = f'<time datetime="{date.isoformat()}">{date:%d.%m.%Y}</time>'
+                  markup, changed = re.subn(r'<time datetime="[^"]+">[^<]+</time>', date_markup, markup)
+                  assert changed == 1
+                  (output / page).write_text(markup)
+                  (output / image).write_bytes(archive.read(image))
+                  category = value(entry, 'category')
+                  title = escape(value(entry, 'title'))
+                  sections.setdefault(category, []).append(f'<li><a href="/{page}">{title}</a></li>')
+
+              for entry in reversed(selected):
+                  channel.appendChild(entry)
+              channel.appendChild(document.importNode(previous[original_id], True))
+              (output / 'rss.xml').write_bytes(document.toxml(encoding='UTF-8'))
+
+              homepage = (output / 'index.html').read_text()
+              assert homepage.count('</main>') == 1 and 'name="zen-verification"' in homepage
+              listing = ''.join(f'<section><h2>{escape(category)}</h2><ul>{"".join(links)}</ul></section>'
+                                for category, links in sections.items())
+              (output / 'index.html').write_text(homepage.replace('</main>', listing + '</main>'))
+              assert len(minidom.parse(str(output / 'rss.xml')).getElementsByTagName('item')) == published_count + 2
+              print(f'Prepared daily article {published_count + 1} of {len(staged)} for {slot.isoformat()}')
+              return True
+
+
+          def main():
+              output = Path('_site')
+              output.mkdir()
+              for name in BASE_FILES:
+                  copyfile(name, output / name)
+              now = datetime.now(MOSCOW)
+              scheduled = os.environ['EVENT_NAME'] == 'schedule'
+              slot_is_open = FIRST <= now and now.date() <= LAST_RETRY_DATE and now.hour >= 8
+              publish = False
+              with ZipFile('/tmp/ata-rss-release.zip') as archive:
+                  document, items = verify_release(archive)
+                  if scheduled and slot_is_open:
+                      query = os.environ['GITHUB_RUN_ID'] + '-' + os.environ['GITHUB_RUN_ATTEMPT']
+                      request = Request(f'{ORIGIN}/rss.xml?publication_check={query}', headers={'Cache-Control': 'no-cache'})
+                      with urlopen(request, timeout=15) as response:
+                          live = response.read()
+                      publish = release(archive, document, items, live, now, output)
+              print(f'Validated staged archive; deploy={publish}')
+              with open(os.environ['GITHUB_OUTPUT'], 'a') as result:
+                  print('deploy=' + str(publish).lower(), file=result)
+
+
+          if __name__ == '__main__':
+              main()
           PY
       - name: Upload verified public site
         if: ${{ steps.site.outputs.deploy == 'true' }}
