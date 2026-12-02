@@ -1,0 +1,111 @@
+name: Publish ATA Arms RSS release
+
+on:
+  schedule:
+    - cron: '0,25 7 10 12 *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ata-arms-pages
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      deploy: ${{ steps.site.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate release and build public site
+        id: site
+        env:
+          RELEASE_COMMIT: 810daf145db64d3f4c5abd1bbe4acf7009dbc48f
+          RELEASE_SHA256: 80fcb7834d2c9a106ed54584a721fb6f68ad034362122d84b3f3254e8f52540c
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          git fetch --no-tags --depth=1 origin refs/heads/rss-release-2026-12-10
+          test "$(git rev-parse FETCH_HEAD)" = "$RELEASE_COMMIT"
+          git show FETCH_HEAD:ata-rss-release-2026-12-10.zip > /tmp/ata-rss-release.zip
+          echo "$RELEASE_SHA256  /tmp/ata-rss-release.zip" | sha256sum --check
+          python3 - <<'PY'
+          from datetime import UTC, datetime
+          from email.utils import parsedate_to_datetime
+          from pathlib import Path
+          from shutil import copyfile
+          from urllib.request import urlopen
+          from xml.etree import ElementTree as XML
+          from zipfile import ZipFile
+          import os
+          import re
+
+          site = Path('_site')
+          site.mkdir()
+          for name in ('.nojekyll', 'index.html', 'rss.xml', 'style.css', 'robots.txt', 'alr-cover.jpg', 'kak-poyavilsya-klub.html'):
+              copyfile(name, site / name)
+          now = datetime.now(UTC)
+          release_at = datetime.fromisoformat('2026-12-10T07:00:00+00:00')
+          scheduled = os.environ['EVENT_NAME'] == 'schedule'
+          publish = not scheduled or now.date() == release_at.date()
+          with ZipFile('/tmp/ata-rss-release.zip') as archive:
+              filenames = archive.namelist()
+              names = set(filenames)
+              assert len(filenames) == len(names) == 56
+              assert all(re.fullmatch(r'[a-z0-9-]+[.](html|xml|jpg)', name) for name in names)
+              items = XML.fromstring(archive.read('rss.xml')).findall('./channel/item')
+              guids = {item.findtext('guid') for item in items}
+              assert len(items) == len(guids) == 28 and None not in guids
+              for item in items[:27]:
+                  name = item.findtext('link').rsplit('/', 1)[1]
+                  cover = item.find('enclosure')
+                  image = cover.get('url').rsplit('/', 1)[1]
+                  assert name in names and image in names
+                  assert len(archive.read(image)) == int(cover.get('length'))
+                  assert parsedate_to_datetime(item.findtext('pubDate')) == release_at
+              if now >= release_at and publish:
+                  try:
+                      with urlopen('https://ram-airsoft.github.io/rss.xml', timeout=10) as response:
+                          live_items = XML.fromstring(response.read()).findall('./channel/item')
+                      live_guids = {item.findtext('guid') for item in live_items}
+                      publish = not guids.issubset(live_guids)
+                  except (OSError, XML.ParseError):
+                      pass
+                  if publish:
+                      assert len(XML.parse('rss.xml').findall('./channel/item')) == 1, 'Main RSS was edited after staging'
+                      current_home = Path('index.html').read_text()
+                      candidate_home = archive.read('index.html').decode()
+                      pattern = r'<meta name="zen-verification"[^>]*>'
+                      verification = re.findall(pattern, current_home)
+                      assert len(verification) == 1 and len(re.findall(pattern, candidate_home)) == 1
+                      for name in names:
+                          (site / name).write_bytes(archive.read(name))
+                      (site / 'index.html').write_text(re.sub(pattern, lambda _: verification[0], candidate_home))
+          expected = 28 if now >= release_at and publish else 1
+          assert len(XML.parse(site / 'rss.xml').findall('./channel/item')) == expected
+          print(f'Validated site contains {expected} RSS items; deploy={publish}')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              print('deploy=' + str(publish).lower(), file=output)
+          PY
+      - name: Upload verified public site
+        if: ${{ steps.site.outputs.deploy == 'true' }}
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    if: ${{ needs.prepare.outputs.deploy == 'true' }}
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish site
+        id: deployment
+        uses: actions/deploy-pages@v4
