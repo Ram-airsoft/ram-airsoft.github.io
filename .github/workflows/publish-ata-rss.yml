@@ -49,7 +49,7 @@ jobs:
           now = datetime.now(UTC)
           release_at = datetime.fromisoformat('2026-12-10T07:00:00+00:00')
           scheduled = os.environ['EVENT_NAME'] == 'schedule'
-          publish = not scheduled or now.date() == release_at.date()
+          publish = scheduled and now >= release_at and now.date() == release_at.date()
           with ZipFile('/tmp/ata-rss-release.zip') as archive:
               filenames = archive.namelist()
               names = set(filenames)
@@ -65,7 +65,7 @@ jobs:
                   assert name in names and image in names
                   assert len(archive.read(image)) == int(cover.get('length'))
                   assert parsedate_to_datetime(item.findtext('pubDate')) == release_at
-              if now >= release_at and publish:
+              if publish:
                   try:
                       with urlopen('https://ram-airsoft.github.io/rss.xml', timeout=10) as response:
                           live_items = XML.fromstring(response.read()).findall('./channel/item')
@@ -83,7 +83,7 @@ jobs:
                       for name in names:
                           (site / name).write_bytes(archive.read(name))
                       (site / 'index.html').write_text(re.sub(pattern, lambda _: verification[0], candidate_home))
-          expected = 28 if now >= release_at and publish else 1
+          expected = 28 if publish else 1
           assert len(XML.parse(site / 'rss.xml').findall('./channel/item')) == expected
           print(f'Validated site contains {expected} RSS items; deploy={publish}')
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
