@@ -1,6 +1,9 @@
 name: Publish ATA Arms RSS release
 
 on:
+  push:
+    branches: [main]
+    paths: ['saiga-ili-tr3.html']
   schedule:
     - cron: '0,25 5 10-31 12 *'
     - cron: '0,25 5 * 1 *'
@@ -48,7 +51,7 @@ jobs:
           FIRST = datetime(2026, 12, 10, 8, tzinfo=MOSCOW)
           LAST_RETRY_DATE = datetime(2027, 1, 31, tzinfo=MOSCOW).date()
           ORIGIN = 'https://ram-airsoft.github.io'
-          BASE_FILES = ('.nojekyll', 'index.html', 'rss.xml', 'style.css', 'robots.txt', 'alr-cover.jpg', 'kak-poyavilsya-klub.html')
+          BASE_FILES = ('.nojekyll', 'index.html', 'rss.xml', 'style.css', 'robots.txt', 'alr-cover.jpg', 'kak-poyavilsya-klub.html', 'saiga-ili-tr3.html', 'saiga-mk-comparison.jpg')
           BODY_TAG = 'content:encoded'
 
 
@@ -84,8 +87,11 @@ jobs:
               ids = [value(entry, 'guid') for entry in staged]
               original_id = value(original, 'guid')
               assert original_id in previous, 'The original public article is missing'
-              published_count = len(previous) - 1
-              assert set(previous) == {original_id, *ids[:published_count]}, 'Public RSS differs from scheduled series'
+              baseline = list(minidom.parse(str(output / 'rss.xml')).getElementsByTagName('item'))
+              baseline_ids = {value(entry, 'guid') for entry in baseline}
+              assert original_id in baseline_ids and baseline_ids <= previous.keys()
+              published_count = len(previous.keys() - baseline_ids)
+              assert set(previous) == {*baseline_ids, *ids[:published_count]}, 'Public RSS differs from scheduled series'
               if published_count == len(staged):
                   return False
 
@@ -117,7 +123,8 @@ jobs:
 
               for entry in reversed(selected):
                   channel.appendChild(entry)
-              channel.appendChild(document.importNode(previous[original_id], True))
+              for entry in baseline:
+                  channel.appendChild(document.importNode(entry, True))
               (output / 'rss.xml').write_bytes(document.toxml(encoding='UTF-8'))
 
               homepage = (output / 'index.html').read_text()
@@ -125,7 +132,7 @@ jobs:
               listing = ''.join(f'<section><h2>{escape(category)}</h2><ul>{"".join(links)}</ul></section>'
                                 for category, links in sections.items())
               (output / 'index.html').write_text(homepage.replace('</main>', listing + '</main>'))
-              assert len(minidom.parse(str(output / 'rss.xml')).getElementsByTagName('item')) == published_count + 2
+              assert len(minidom.parse(str(output / 'rss.xml')).getElementsByTagName('item')) == published_count + len(baseline) + 1
               print(f'Prepared daily article {published_count + 1} of {len(staged)} for {slot.isoformat()}')
               return True
 
@@ -138,15 +145,27 @@ jobs:
               now = datetime.now(MOSCOW)
               scheduled = os.environ['EVENT_NAME'] == 'schedule'
               slot_is_open = FIRST <= now and now.date() <= LAST_RETRY_DATE and now.hour >= 8
-              publish = False
+              publish = os.environ['EVENT_NAME'] == 'push'
+              if publish:
+                  baseline = minidom.parse(str(output / 'rss.xml')).getElementsByTagName('item')
+                  assert len(baseline) == 2
+                  assert value(baseline[0], 'guid') == f'{ORIGIN}/saiga-ili-tr3.html'
+                  cover = field(baseline[0], 'enclosure')
+                  assert cover.getAttribute('url') == f'{ORIGIN}/saiga-mk-comparison.jpg'
+                  assert (output / 'saiga-mk-comparison.jpg').stat().st_size == int(cover.getAttribute('length'))
               with ZipFile('/tmp/ata-rss-release.zip') as archive:
                   document, items = verify_release(archive)
-                  if scheduled and slot_is_open:
+                  if publish or (scheduled and slot_is_open):
                       query = os.environ['GITHUB_RUN_ID'] + '-' + os.environ['GITHUB_RUN_ATTEMPT']
                       request = Request(f'{ORIGIN}/rss.xml?publication_check={query}', headers={'Cache-Control': 'no-cache'})
                       with urlopen(request, timeout=15) as response:
                           live = response.read()
-                      publish = release(archive, document, items, live, now, output)
+                      if scheduled:
+                          publish = release(archive, document, items, live, now, output)
+                      else:
+                          baseline_ids = {value(entry, 'guid') for entry in baseline}
+                          live_ids = {value(entry, 'guid') for entry in minidom.parseString(live).getElementsByTagName('item')}
+                          assert live_ids <= baseline_ids, 'Refusing to overwrite published articles'
               print(f'Validated staged archive; deploy={publish}')
               with open(os.environ['GITHUB_OUTPUT'], 'a') as result:
                   print('deploy=' + str(publish).lower(), file=result)
