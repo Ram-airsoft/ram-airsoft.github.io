@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths: ['rss.xml']
   schedule:
-    - cron: '0,25 5 10-31 12 *'
+    - cron: '0,25 5 5-31 12 *'
     - cron: '0,25 5 * 1 *'
   workflow_dispatch:
 
@@ -48,7 +48,7 @@ jobs:
           import re
 
           MOSCOW = timezone(timedelta(hours=3))
-          FIRST = datetime(2026, 12, 10, 8, tzinfo=MOSCOW)
+          FIRST = datetime(2026, 12, 5, 8, tzinfo=MOSCOW)
           LAST_RETRY_DATE = datetime(2027, 1, 31, tzinfo=MOSCOW).date()
           ORIGIN = 'https://ram-airsoft.github.io'
           BASE_FILES = ('.nojekyll', 'index.html', 'rss.xml', 'style.css', 'robots.txt', 'alr-cover.jpg', 'kak-poyavilsya-klub.html', 'saiga-ili-tr3.html', 'saiga-mk-comparison.jpg', 'ata-sp-elegant-gold-game-20.html', 'ata-sp-elegant-gold-cover.jpg', 'ata-sp-elegant-gold-detail.jpg', 'ata-saiga-vpo-100-metrov.html', 'ata-turqua-sr-308.html', 'ata-turqua-sr-cover.jpg', 'ata-turqua-sr-walnut.jpg', 'ata-venza-gpcs-bronze.jpg', 'ata-venza-gpcs-cover.jpg', 'ata-venza-gpcs.html', 'kestrel-5700-elite-back.jpg', 'kestrel-5700-elite-cover.jpg', 'strelok-pro-kestrel-5700-elite.html', 'saiga-545-ili-762.html',)
