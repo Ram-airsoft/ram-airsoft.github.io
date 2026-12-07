@@ -3,7 +3,7 @@ name: Publish ATA Arms RSS release
 on:
   push:
     branches: [main]
-    paths: ['rss.xml']
+    paths: ['rss.xml', 'editorial/**']
   schedule:
     - cron: '0,25 5 5-31 12 *'
     - cron: '0,25 5 * 1 *'
@@ -92,15 +92,16 @@ jobs:
               assert original_id in baseline_ids and baseline_ids <= previous.keys()
               published_count = len(previous.keys() - baseline_ids)
               assert set(previous) == {*baseline_ids, *ids[:published_count]}, 'Public RSS differs from scheduled series'
-              if published_count == len(staged):
+              refresh = os.environ['EVENT_NAME'] == 'push'
+              if not refresh and published_count == len(staged):
                   return False
 
               slot = now.replace(hour=8, minute=0, second=0, microsecond=0)
-              if any(parsedate_to_datetime(value(previous[guid], 'pubDate')).astimezone(MOSCOW).date() >= slot.date()
+              if not refresh and any(parsedate_to_datetime(value(previous[guid], 'pubDate')).astimezone(MOSCOW).date() >= slot.date()
                      for guid in ids[:published_count]):
                   return False
 
-              selected = staged[:published_count + 1]
+              selected = staged[:published_count + int(not refresh)]
               channel = document.getElementsByTagName('channel')[0]
               for entry in items:
                   channel.removeChild(entry)
@@ -112,6 +113,16 @@ jobs:
                   page = value(entry, 'link').rsplit('/', 1)[1]
                   image = field(entry, 'enclosure').getAttribute('url').rsplit('/', 1)[1]
                   markup = archive.read(page).decode()
+                  revision = Path('editorial') / page
+                  if revision.is_file():
+                      markup = revision.read_text()
+                      title = re.search(r'<h1>(.*?)</h1>', markup).group(1)
+                      body = markup.split('</time>', 1)[1].split('</article>', 1)[0].strip()
+                      for asset in re.findall(r'<img src="\./([a-z0-9-]+[.]jpg)"', body):
+                          copyfile(revision.parent / asset, output / asset)
+                      field(entry, 'title').firstChild.data = title
+                      field(entry, 'description').firstChild.data = re.search(r'<p>(.*?)</p>', body).group(1)
+                      field(entry, BODY_TAG).firstChild.data = body.replace('src="./', f'src="{ORIGIN}/')
                   date_markup = f'<time datetime="{date.isoformat()}">{date:%d.%m.%Y}</time>'
                   markup, changed = re.subn(r'<time datetime="[^"]+">[^<]+</time>', date_markup, markup)
                   assert changed == 1
@@ -132,7 +143,7 @@ jobs:
               listing = ''.join(f'<section><h2>{escape(category)}</h2><ul>{"".join(links)}</ul></section>'
                                 for category, links in sections.items())
               (output / 'index.html').write_text(homepage.replace('</main>', listing + '</main>'))
-              assert len(minidom.parse(str(output / 'rss.xml')).getElementsByTagName('item')) == published_count + len(baseline) + 1
+              assert len(minidom.parse(str(output / 'rss.xml')).getElementsByTagName('item')) == len(selected) + len(baseline)
               print(f'Prepared daily article {published_count + 1} of {len(staged)} for {slot.isoformat()}')
               return True
 
@@ -165,7 +176,7 @@ jobs:
                       request = Request(f'{ORIGIN}/rss.xml?publication_check={query}', headers={'Cache-Control': 'no-cache'})
                       with urlopen(request, timeout=15) as response:
                           live = response.read()
-                      if scheduled:
+                      if scheduled or len(minidom.parseString(live).getElementsByTagName('item')) > len(baseline):
                           publish = release(archive, document, items, live, now, output)
                       else:
                           baseline_ids = {value(entry, 'guid') for entry in baseline}
