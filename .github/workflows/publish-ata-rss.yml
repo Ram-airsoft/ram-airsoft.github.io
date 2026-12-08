@@ -51,7 +51,7 @@ jobs:
           FIRST = datetime(2026, 12, 5, 8, tzinfo=MOSCOW)
           LAST_RETRY_DATE = datetime(2027, 1, 31, tzinfo=MOSCOW).date()
           ORIGIN = 'https://ram-airsoft.github.io'
-          BASE_FILES = ('.nojekyll', 'index.html', 'rss.xml', 'style.css', 'robots.txt', 'alr-cover.jpg', 'kak-poyavilsya-klub.html', 'saiga-ili-tr3.html', 'saiga-mk-comparison.jpg', 'ata-sp-elegant-gold-game-20.html', 'ata-sp-elegant-gold-cover.jpg', 'ata-sp-elegant-gold-detail.jpg', 'ata-saiga-vpo-100-metrov.html', 'ata-turqua-sr-308.html', 'ata-turqua-sr-cover.jpg', 'ata-turqua-sr-walnut.jpg', 'ata-venza-gpcs-bronze.jpg', 'ata-venza-gpcs-cover.jpg', 'ata-venza-gpcs.html', 'kestrel-5700-elite-back.jpg', 'kestrel-5700-elite-cover.jpg', 'strelok-pro-kestrel-5700-elite.html', 'saiga-545-ili-762.html',)
+          BASE_FILES = ('priklady-ak-istoriya.html', 'priklady-saigi-segodnya.html', '.nojekyll', 'index.html', 'rss.xml', 'style.css', 'robots.txt', 'alr-cover.jpg', 'kak-poyavilsya-klub.html', 'saiga-ili-tr3.html', 'saiga-mk-comparison.jpg', 'ata-sp-elegant-gold-game-20.html', 'ata-sp-elegant-gold-cover.jpg', 'ata-sp-elegant-gold-detail.jpg', 'ata-saiga-vpo-100-metrov.html', 'ata-turqua-sr-308.html', 'ata-turqua-sr-cover.jpg', 'ata-turqua-sr-walnut.jpg', 'ata-venza-gpcs-bronze.jpg', 'ata-venza-gpcs-cover.jpg', 'ata-venza-gpcs.html', 'kestrel-5700-elite-back.jpg', 'kestrel-5700-elite-cover.jpg', 'strelok-pro-kestrel-5700-elite.html', 'saiga-545-ili-762.html',)
           BODY_TAG = 'content:encoded'
 
 
@@ -89,9 +89,9 @@ jobs:
               assert original_id in previous, 'The original public article is missing'
               baseline = list(minidom.parse(str(output / 'rss.xml')).getElementsByTagName('item'))
               baseline_ids = {value(entry, 'guid') for entry in baseline}
-              assert original_id in baseline_ids and baseline_ids <= previous.keys()
+              assert original_id in baseline_ids and (baseline_ids - {ORIGIN + '/priklady-ak-istoriya.html', ORIGIN + '/priklady-saigi-segodnya.html'}) <= previous.keys()
               published_count = len(previous.keys() - baseline_ids)
-              assert set(previous) == {*baseline_ids, *ids[:published_count]}, 'Public RSS differs from scheduled series'
+              assert set(previous) - baseline_ids == set(ids[:published_count]), 'Public RSS differs from scheduled series'
               refresh = os.environ['EVENT_NAME'] == 'push'
               if not refresh and published_count == len(staged):
                   return False
@@ -160,8 +160,8 @@ jobs:
               if publish:
                   baseline = minidom.parse(str(output / 'rss.xml')).getElementsByTagName('item')
                   expected = ('saiga-545-ili-762.html',)
-                  assert len(baseline) == 8
-                  for entry, page in zip(baseline, expected):
+                  assert len(baseline) == 10
+                  for entry, page in zip(baseline[2:], expected):
                       assert value(entry, 'guid') == f'{ORIGIN}/{page}'
                       assert (output / page).is_file()
                       cover = field(entry, 'enclosure')
@@ -176,7 +176,7 @@ jobs:
                       request = Request(f'{ORIGIN}/rss.xml?publication_check={query}', headers={'Cache-Control': 'no-cache'})
                       with urlopen(request, timeout=15) as response:
                           live = response.read()
-                      if scheduled or len(minidom.parseString(live).getElementsByTagName('item')) > len(baseline):
+                      if scheduled or publish:
                           publish = release(archive, document, items, live, now, output)
                       else:
                           baseline_ids = {value(entry, 'guid') for entry in baseline}
